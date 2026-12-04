@@ -7,7 +7,7 @@ import Toybox.Time.Gregorian;
 
 typedef Polygon as Lang.Array<Point2D>;
 
-(:extendedCode) 
+(:extendedCode)
 class RenderWeather {
   hidden var ds as DisplaySettings = new DisplaySettings();
   hidden var ef as EdgeField = EfLarge; // TODO refactor
@@ -529,8 +529,6 @@ class RenderWeather {
       );
     }
   }
-
-  
 
   function getThemeColor(darkBackground) as Dictionary {
     return {
@@ -1198,7 +1196,7 @@ class RenderWeather {
   //   return pts as Polygon;
   // }
 
-hidden function drawHailStone(
+  hidden function drawHailStone(
     dc as Dc,
     x as Number,
     y as Number,
@@ -1207,25 +1205,24 @@ hidden function drawHailStone(
   ) as Void {
     dc.setColor(color, Graphics.COLOR_TRANSPARENT);
     var r = (width / 2).toFloat();
-    
+
     // Pre-calculate the 6 vertices of a hexagon
     var points = new [6];
     for (var i = 0; i < 6; i++) {
-
       var pt = point2DOnCircle(x, y, r, i * 60);
       points[i] = [pt[0].toNumber(), pt[1].toNumber()];
-        // var angleRad = Math.toRadians(i * 60.0);
-        // var ptX = (x + (r * Math.cos(angleRad))).toNumber();
-        // var ptY = (y + (r * Math.sin(angleRad))).toNumber();
-        // points[i] = [ptX, ptY];
+      // var angleRad = Math.toRadians(i * 60.0);
+      // var ptX = (x + (r * Math.cos(angleRad))).toNumber();
+      // var ptY = (y + (r * Math.sin(angleRad))).toNumber();
+      // points[i] = [ptX, ptY];
     }
 
     // Draw lines between vertices
     for (var i = 0; i < 6; i++) {
-        var startPt = points[i];
-        var endPt = points[(i + 1) % 6]; // Wraps back to 0 at the end
-        
-        dc.drawLine(startPt[0], startPt[1], endPt[0], endPt[1]);
+      var startPt = points[i];
+      var endPt = points[(i + 1) % 6]; // Wraps back to 0 at the end
+
+      dc.drawLine(startPt[0], startPt[1], endPt[0], endPt[1]);
     }
   }
 
@@ -1376,28 +1373,25 @@ hidden function drawHailStone(
     // Option to show it relative to activity direction
     var bearingDegrees = wp.bearing - activityBearing;
     var wsFont = Graphics.FONT_XTINY;
+    
     if (bigArrow) {
       wsFont = Graphics.FONT_SMALL;
     }
 
-    var radius = 5;
     var padding = 5;
 
     var windGustLevel = wp.gustLevel;
     var iconColor = ds.COLOR_WIND_ICON;
-    var hasAlert = wp.speedAlert;
+    var hasAlert = wp.speedAlert || wp.gustAlert;
+    
     if (hasAlert) {
       iconColor = Graphics.COLOR_RED;
-    }
-    if (wp.gustAlert) {
-      iconColor = Graphics.COLOR_RED;
-      hasAlert = true;
     } else if (windGustLevel >= 3) {
       iconColor = Graphics.COLOR_PURPLE;
     } else if (windGustLevel == 2) {
       iconColor = Graphics.COLOR_PINK;
     } else if (windGustLevel == 1) {
-      iconColor = 0xe06666; // TODO night mode color
+      iconColor = ds.COLOR_WIND_GUST1;
     }
     var text = wp.text;
 
@@ -1405,19 +1399,14 @@ hidden function drawHailStone(
       var circleMaxWidth;
       if (bigArrow) {
         // only 1 windpoint in center of screen
-        circleMaxWidth = (dc.getWidth() / 5).toNumber();
+        // circleMaxWidth = (dc.getWidth() * 0.2d).toNumber();
+        circleMaxWidth = ds.columnWidth;
       } else {
         // half columnwidth
-        circleMaxWidth = (ds.columnWidth - ds.columnWidth / 2).toNumber();
+        circleMaxWidth = (ds.columnWidth / 2).toNumber();
       }
       wsFont = $.getMatchingFont(dc, ds.alertFonts, circleMaxWidth, text, -1);
-    }
-
-    // Only get font if bigArrow
-    if (bigArrow && hasAlert) {
-      // only 1 windpoint in center of screen
-      var circleMaxWidth = (dc.getWidth() / 5).toNumber();
-      wsFont = $.getMatchingFont(dc, ds.alertFonts, circleMaxWidth, text, -1);
+      System.println("circleMaxWidth: " + circleMaxWidth);
     }
     // Only displaying numbers. They are vertical and horizontal aligned in the circle.
     // But still some space below base line (because of py etc charcters, but numbers are all above baseline)
@@ -1425,44 +1414,36 @@ hidden function drawHailStone(
     var yOffset = (Graphics.getFontDescent(wsFont) / 2).toNumber();
 
     var textWidth = dc.getTextWidthInPixels(text, wsFont);
-    radius = (textWidth / 2).toNumber() + padding;
+    var radius = (textWidth / 2).toNumber() + padding;
 
-    // Bearing arrow
-    if (bearingDegrees != 0 && wp.speed != 0 && wp.speed > NO_BEARING_SPEED) {
+    // Bearing arrow, drawn for any meaningful wind speed.
+    // Note: bearing 0 is North (valid direction), not "unknown".
+    if (wp.speed > NO_BEARING_SPEED) {
       // Correction 0 is horizontal, should be North so -90 degrees
-      // Wind comes from x but goes to y (opposite) direction so +160 degrees
+      // Wind comes from x but goes to y (opposite) direction so +180 degrees
       // Total is + 90 degrees
-      bearingDegrees = bearingDegrees + 90;
+      var dirTo = bearingDegrees + 90;
+      var fromDir = dirTo - 180;
       dc.setColor(iconColor, Graphics.COLOR_TRANSPARENT);
 
       var pA, pB, pC, pD;
-      var gustOuter = 0;
-      var gustInner = 0;
-      var factor = 0;
+      var gustOuter = 0.0;
+      var gustInner = 0.0;
+      var arrowLenBoost = 0;
       if (bigArrow) {
-        factor = (wp.speed / 4.0).toNumber();
-        pA = point2DOnCircle(
-          x,
-          y,
-          factor + radius * 2.4,
-          bearingDegrees - 35 - 180
-        );
-        pB = point2DOnCircle(x, y, factor + radius * 1.5, bearingDegrees - 180);
-        pC = point2DOnCircle(
-          x,
-          y,
-          factor + radius * 2.4,
-          bearingDegrees + 35 - 180
-        );
-        pD = point2DOnCircle(x, y, factor + radius * 3.0, bearingDegrees);
+        arrowLenBoost = (wp.speed / 4.0).toNumber();
+        pA = point2DOnCircle(x, y, arrowLenBoost + radius * 2.4, fromDir - 35);
+        pB = point2DOnCircle(x, y, arrowLenBoost + radius * 1.5, fromDir);
+        pC = point2DOnCircle(x, y, arrowLenBoost + radius * 2.4, fromDir + 35);
+        pD = point2DOnCircle(x, y, arrowLenBoost + radius * 3.0, dirTo);
 
         gustOuter = 2.6;
         gustInner = 1.8;
       } else {
-        pA = point2DOnCircle(x, y, radius * 1.5, bearingDegrees - 35 - 180);
-        pB = point2DOnCircle(x, y, radius * 1.0, bearingDegrees - 180);
-        pC = point2DOnCircle(x, y, radius * 1.5, bearingDegrees + 35 - 180);
-        pD = point2DOnCircle(x, y, radius * 1.9, bearingDegrees);
+        pA = point2DOnCircle(x, y, radius * 1.5, fromDir - 35);
+        pB = point2DOnCircle(x, y, radius * 1.0, fromDir);
+        pC = point2DOnCircle(x, y, radius * 1.5, fromDir + 35);
+        pD = point2DOnCircle(x, y, radius * 1.9, dirTo);
 
         gustOuter = 1.6;
         gustInner = 1.2;
@@ -1472,92 +1453,48 @@ hidden function drawHailStone(
       if (windGustLevel >= 1) {
         dc.setColor(ds.COLOR_TEXT, Graphics.COLOR_TRANSPARENT);
 
-        factor = factor + 2;
-        pA = point2DOnCircle(
-          x,
-          y,
-          factor + radius * gustOuter,
-          bearingDegrees - 30 - 180
-        );
-        pB = point2DOnCircle(
-          x,
-          y,
-          factor + radius * gustInner,
-          bearingDegrees - 180
-        );
-        pC = point2DOnCircle(
-          x,
-          y,
-          factor + radius * gustOuter,
-          bearingDegrees + 30 - 180
-        );
-
-        dc.drawLine(pA[0], pA[1], pB[0], pB[1]);
-        dc.drawLine(pB[0], pB[1], pC[0], pC[1]);
-
-        //  dc.fillPolygon([pA, pB, pC] as Polygon); this will give stack overflow error
-        if (windGustLevel >= 2) {
-          factor = factor + 3;
+        // NOTE: fillPolygon([pA, pB, pC]) avoided here, it gave stack overflow errors on device
+        var gustOffset = arrowLenBoost;
+        var chevrons = windGustLevel > 3 ? 3 : windGustLevel;
+        for (var i = 0; i < chevrons; i++) {
+          if (i == 0) {
+            gustOffset = gustOffset + 2;
+          } else {
+            gustOffset = gustOffset + 3;
+          }
           pA = point2DOnCircle(
             x,
             y,
-            factor + radius * gustOuter,
-            bearingDegrees - 30 - 180
+            gustOffset + radius * gustOuter,
+            fromDir - 30
           );
-          pB = point2DOnCircle(
-            x,
-            y,
-            factor + radius * gustInner,
-            bearingDegrees - 180
-          );
+          pB = point2DOnCircle(x, y, gustOffset + radius * gustInner, fromDir);
           pC = point2DOnCircle(
             x,
             y,
-            factor + radius * gustOuter,
-            bearingDegrees + 30 - 180
+            gustOffset + radius * gustOuter,
+            fromDir + 30
           );
           dc.drawLine(pA[0], pA[1], pB[0], pB[1]);
           dc.drawLine(pB[0], pB[1], pC[0], pC[1]);
         }
-        if (windGustLevel >= 3) {
-          factor = factor + 3;
-          pA = point2DOnCircle(
-            x,
-            y,
-            factor + radius * gustOuter,
-            bearingDegrees - 30 - 180
-          );
-          pB = point2DOnCircle(
-            x,
-            y,
-            factor + radius * gustInner,
-            bearingDegrees - 180
-          );
-          pC = point2DOnCircle(
-            x,
-            y,
-            factor + radius * gustOuter,
-            bearingDegrees + 30 - 180
-          );
-          dc.drawLine(pA[0], pA[1], pB[0], pB[1]);
-          dc.drawLine(pB[0], pB[1], pC[0], pC[1]);
-        }
-        dc.setPenWidth(1);
       }
     }
 
-    // The circle
-    var textColor = Graphics.COLOR_BLACK;
-    dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-    dc.drawCircle(x, y, radius);
-    if (hasAlert && !bigArrow) {
+    // The circle, themed for light/dark background.
+    // Fill first, then outline, so the fill does not overpaint half the ring.
+    var textColor = ds.COLOR_TEXT;
+    dc.setPenWidth(1);
+    if (hasAlert) {
       // https://rgbcolorcode.com/color/FF0080  rgb(255,0,128)
       dc.setColor(0xff0080, Graphics.COLOR_TRANSPARENT);
       textColor = Graphics.COLOR_WHITE;
     } else {
-      dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+      dc.setColor(ds.COLOR_BACKGROUND, Graphics.COLOR_TRANSPARENT);
     }
     dc.fillCircle(x, y, radius - 1);
+    dc.setColor(ds.COLOR_TEXT_ADDITIONAL2, Graphics.COLOR_TRANSPARENT);
+    dc.drawCircle(x, y, radius);
 
     // Windspeed
     dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
@@ -1588,7 +1525,7 @@ hidden function drawHailStone(
       }
     }
 
-    var angleInt = (angleInDegrees.toNumber() % 360);
+    var angleInt = angleInDegrees.toNumber() % 360;
     if (angleInt < 0) {
       angleInt = angleInt + 360;
     }
@@ -1596,7 +1533,7 @@ hidden function drawHailStone(
     // The compiler now knows 100% that these return Floats
     var sin = SIN_TABLE[angleInt] as Float;
     var cos = COS_TABLE[angleInt] as Float;
-    
+
     var xP = radius.toFloat() * cos + x;
     var yP = radius.toFloat() * sin + y;
 

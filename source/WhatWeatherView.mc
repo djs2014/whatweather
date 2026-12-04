@@ -29,7 +29,7 @@ class WhatWeatherView extends WatchUi.DataField {
   hidden var mLat as Double = 0d;
   hidden var mLon as Double = 0d;
   hidden var mPreviousTrack as Float = 0.0f;
-  hidden var mBearing as Number = 0;
+  hidden var mHeadingDegrees as Number = 0;
 
   hidden var mBgWeatherData as Dictionary = ({}) as Dictionary;
   hidden var mGarminWeatherData as Dictionary = ({}) as Dictionary;
@@ -60,6 +60,7 @@ class WhatWeatherView extends WatchUi.DataField {
   hidden var mZoomMinuteForecastColumns as Number = 3;
   hidden var mShowDetailsWhenAlert as Boolean = false;
   hidden var mShowClouds as Boolean = false;
+  hidden var mShowSunshine as Boolean = false;
   hidden var mShowWind as Boolean = false;
   hidden var mShowWindUnit as Number = SHOW_WIND_KILOMETERS;
   hidden var mShowUv as Boolean = false;
@@ -176,7 +177,8 @@ class WhatWeatherView extends WatchUi.DataField {
         }
       }
 
-      mBearing = getBearing(info);
+      mHeadingDegrees = Geo.getHeadingDegrees(info, mHeadingDegrees);
+
       mCurrentInfo = getCurrentInfo(info);
       mActivityPaused = activityIsPaused(info);
       mShowDetails = mActivityPaused && mShowDetailsWhenPaused;
@@ -336,6 +338,7 @@ class WhatWeatherView extends WatchUi.DataField {
     var show0TemperatureLine = arrShowField[19] == true;
     mShowWeatherText = arrShowField[20] == true;
     mRainWarningLevel = arrShowField[21]; // 0-4
+    mShowSunshine = arrShowField[22] == true;
 
     mShowRelativeWind = mShowExtraInfo == SHOW_INFO_RELATIVE_WIND;
 
@@ -593,6 +596,8 @@ class WhatWeatherView extends WatchUi.DataField {
   function onUpdateWeather(dc as Dc) as Boolean {
     var x = mDs.columnX;
     var y = mDs.columnY;
+    var width = dc.getWidth();
+
     var previousCondition = -1;
     var weatherTextLine = 0;
     // var sunsetPassed = false;
@@ -658,10 +663,12 @@ class WhatWeatherView extends WatchUi.DataField {
           }
 
           var xMMstart = x;
-          var columnWidth = 1;
+          var columnRainBarWidth = 1;
           var max_mmPerHour = $._maxMMRainPerHour;
           if (mActiveZoomMinuteForecast) {
-            columnWidth = 3; // @@TODO calculate width based on nrOfColumns / width of screen
+            columnRainBarWidth = (width - (mZoomMinuteForecastColumns * mDs.columnWidth)) / 60;
+            // System.println(["columnRainBarWidth", columnRainBarWidth]);
+            // columnRainBarWidth = 3; 
             maxHoursForecast = mZoomMinuteForecastColumns + 1; // We skip the first forecast.
             show5minMarker = true;
             if (mZoomMinuteForecastFactor == 0) {
@@ -674,7 +681,7 @@ class WhatWeatherView extends WatchUi.DataField {
 
             // System.println(["Zoom maxHoursForecast", maxHoursForecast]);
           }
-          var offset = (maxIdx * columnWidth + mDs.space).toNumber();
+          var offset = (maxIdx * columnRainBarWidth + mDs.space).toNumber();
           var rainInXminutes = -1;
           var rainLastEntry = 0;
           mDs.calculateColumns(offset, maxHoursForecast);
@@ -696,7 +703,7 @@ class WhatWeatherView extends WatchUi.DataField {
               mDs.COLOR_MM_RAIN,
               x,
               y,
-              columnWidth,
+              columnRainBarWidth,
               mDs.columnHeight,
               pop,
               max_mmPerHour
@@ -710,7 +717,7 @@ class WhatWeatherView extends WatchUi.DataField {
                   getAlertColor(warningLevel),
                   x,
                   y,
-                  columnWidth,
+                  columnRainBarWidth,
                   mDs.columnHeight,
                   pop,
                   max_mmPerHour
@@ -728,12 +735,12 @@ class WhatWeatherView extends WatchUi.DataField {
                 mDs.COLOR_MM_DIVIDER,
                 x,
                 y,
-                columnWidth,
+                columnRainBarWidth,
                 mDs.columnHeight,
                 5
               );
             }
-            x = x + columnWidth;
+            x = x + columnRainBarWidth;
             rainLastEntry = rainLastEntry + 1;
           }
           if (rainLastEntry > 0 && rainLastEntry < 59) {
@@ -743,7 +750,7 @@ class WhatWeatherView extends WatchUi.DataField {
               mDs.COLOR_MM_DIVIDER,
               x,
               y,
-              columnWidth,
+              columnRainBarWidth,
               mDs.columnHeight,
               5
             );
@@ -807,7 +814,7 @@ class WhatWeatherView extends WatchUi.DataField {
               dc.fillRectangle(
                 xMMstart,
                 mDs.columnY + mDs.columnHeight,
-                maxIdx * columnWidth,
+                maxIdx * columnRainBarWidth,
                 mDs.dashesUnderColumnHeight
               );
             }
@@ -887,6 +894,10 @@ class WhatWeatherView extends WatchUi.DataField {
       }
 
       // Use the hourly forecast arrays
+
+      // End point of the previous sunshine segment (-1 = none, line starts over)
+      var sunPrevX = -1;
+      var sunPrevY = -1;
 
       for (
         var fcIdx = 0;
@@ -978,6 +989,38 @@ class WhatWeatherView extends WatchUi.DataField {
             (mDs.columnWidth / 3).toNumber(),
             hrCloudsArray[fcIdx]
           );
+        }
+        // Night check, shared by the sunshine line and the condition icon below.
+        // At night there is no sun, so the sunshine line breaks.
+        var isNight = false;
+        if (mShowSunshine || mShowWeatherCondition || wa.alertWeatherCondition) {
+          isNight = mCurrentLocation.isAtNightTime(hrDtArray[fcIdx], false);
+        }
+        if (mShowSunshine) {
+          var sunshine = 0;
+          if (!isNight) {
+            sunshine = $.calculateHourlySunshine(hrCloudsArray[fcIdx]);
+          }
+          if (sunshine > 0) {
+            var sunY = (
+              mDs.columnY +
+              mDs.columnHeight -
+              (mDs.columnHeight.toFloat() / 100.0) * sunshine
+            ).toNumber();
+            // Continue from the previous hour, or start at the left edge
+            var sunX0 = x;
+            var sunY0 = sunY;
+            if (sunPrevX >= 0) {
+              sunX0 = sunPrevX;
+              sunY0 = sunPrevY;
+            }
+            drawSunshineSegment(dc, sunX0, sunY0, x + mDs.columnWidth, sunY);
+            sunPrevX = x + mDs.columnWidth;
+            sunPrevY = sunY;
+          } else {
+            // Overcast or night: break the line
+            sunPrevX = -1;
+          }
         }
         if (hasOtherForecast && colorCondition != colorOtherCondition) {
           // rain other
@@ -1150,15 +1193,11 @@ class WhatWeatherView extends WatchUi.DataField {
         }
 
         if (mShowWeatherCondition || wa.alertWeatherCondition) {
-          var nightTime = mCurrentLocation.isAtNightTime(
-            hrDtArray[fcIdx],
-            false
-          );
           render.drawWeatherCondition(
             dc,
             x,
             condition,
-            nightTime,
+            isNight,
             mDarkBackground
           );
           // if (nightTime && !sunsetPassed) {
@@ -1248,7 +1287,7 @@ class WhatWeatherView extends WatchUi.DataField {
       // mShowDetailsWhenAlert only for wind TODO others
 
       if (mShowRelativeWind || mShowDetailsWhenAlert) {
-        var activityBearing = mBearing;
+        var activityBearing = mHeadingDegrees;
         if (mActivityPaused) {
           activityBearing = 0;
         }
@@ -1256,7 +1295,7 @@ class WhatWeatherView extends WatchUi.DataField {
           var wp1 = mWindPoints[0] as WindPoint;
           // var show = mShowRelativeWind || wp1.hasAlert();
           // In center of screen. Show big arrow when moving or has alert
-          var bigArrow = activityBearing != 0 || wp1.hasAlert();
+          var bigArrow = activityBearing != 0 || wp1.hasAlert();          
           render.drawWindArrow(
             dc,
             (mDs.width / 2).toNumber(),
@@ -1381,6 +1420,22 @@ class WhatWeatherView extends WatchUi.DataField {
     return barFilledHeight.toNumber();
   }
 
+  //! Yellowish sunshine indicator across the forecast hours: a 2 pixel
+  //! thick horizontal line segment from (x0, y0) to (x1, y1).
+  //! The caller chains one segment per hour for a continuous line.
+  function drawSunshineSegment(
+    dc as Dc,
+    x0 as Number,
+    y0 as Number,
+    x1 as Number,
+    y1 as Number
+  ) as Void {
+    dc.setColor(mDs.COLOR_SUNSHINE, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(2);
+    dc.drawLine(x0, y0, x1, y1);
+    dc.setPenWidth(1);
+  }
+
   function drawColumnPrecipitationMillimeters(
     dc as Dc,
     color as Graphics.ColorType,
@@ -1479,7 +1534,7 @@ class WhatWeatherView extends WatchUi.DataField {
     }
     if ($._soundMode == 3) {
       // TODO quick fix, no toneprofile on edge1050
-      if ($.getEdgeVersion() >= 1050) {
+      if ($.gHasHighResScreen) {
         Attention.playTone(Attention.TONE_LOUD_BEEP);
         return;
       }
