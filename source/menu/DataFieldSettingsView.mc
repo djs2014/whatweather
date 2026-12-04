@@ -122,13 +122,19 @@ function getMinimalGPSqualityText(value as Number) as String {
 function getWeatherDataSourceText(value as WeatherSource) as String {
   switch (value) {
     case wsGarminFirst:
-      return "Garmin first";
+      return "Garmin / OWM";
     case wsOWMFirst:
       return "OWM first";
     case wsGarminOnly:
       return "Garmin";
     case wsOWMOnly:
       return "Open Weather Map";
+    case wsOpenMeteoFirst:
+      return "Open-Meteo first";
+    case wsOpenMeteoOnly:
+      return "Open-Meteo";
+    case wsGarminFirstOM:
+      return "Garmin / Open-Meteo";
 
     default:
       return "Garmin first";

@@ -7,7 +7,12 @@ enum WeatherSource {
   wsOWMFirst = 1,
   wsGarminOnly = 2,
   wsOWMOnly = 3,
+  wsOpenMeteoFirst = 4,
+  wsOpenMeteoOnly = 5,
+  wsGarminFirstOM = 6,
 }
+
+const WS_COUNT as Number = 7;
 
 (:background)
 enum apiVersion {

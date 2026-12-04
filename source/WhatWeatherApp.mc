@@ -30,7 +30,7 @@ class WhatWeatherApp extends Application.AppBase {
   function getInitialView() as
     [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates]
   {
-    loadUserSettings();
+    $.loadUserSettings();
     return [new WhatWeatherView()];
   }
 
@@ -43,11 +43,21 @@ class WhatWeatherApp extends Application.AppBase {
 
   (:typecheck(disableBackgroundCheck))
   function onSettingsChanged() as Void {
-    loadUserSettings();
+    $.loadUserSettings();
+  }
+
+  public function getServiceDelegate() as [System.ServiceDelegate] {
+    return [new BackgroundServiceDelegate()];
   }
 
   (:typecheck(disableBackgroundCheck))
-  function loadUserSettings() as Void {
+  function onBackgroundData(data as Application.PersistableType) as Void {
+    $.handleAppBackgroundData(data);
+  }
+}
+
+(:typecheck(disableBackgroundCheck))
+function loadUserSettings() as Void {
     try {
       $.logInfo("Loading user settings");
 
@@ -192,7 +202,10 @@ class WhatWeatherApp extends Application.AppBase {
       if (
         $._weatherDataSource == wsOWMFirst ||
         $._weatherDataSource == wsOWMOnly ||
-        $._weatherDataSource == wsGarminFirst
+        $._weatherDataSource == wsGarminFirst ||
+        $._weatherDataSource == wsOpenMeteoFirst ||
+        $._weatherDataSource == wsOpenMeteoOnly ||
+        $._weatherDataSource == wsGarminFirstOM
       ) {
         bgHandler.Enable();
       } else {
@@ -301,18 +314,14 @@ class WhatWeatherApp extends Application.AppBase {
     comfort[:temperatureMax] = $.max(tempMin, tempMax).toNumber();
   }
 
-  public function getServiceDelegate() as [System.ServiceDelegate] {
-    return [new BackgroundServiceDelegate()];
-  }
-
   (:typecheck(disableBackgroundCheck))
-  function onBackgroundData(data as Application.PersistableType) as Void {
+  function handleAppBackgroundData(data as Application.PersistableType) as Void {
     // $.logInfo("onBackgroundData start");
     // $.checkMemory();
 
     if (data instanceof Lang.Number && data == 0) {
       $.logInfo("Response code is 0 -> reset bg service");
-      loadUserSettings();
+      $.loadUserSettings();
       return;
     }
 
@@ -483,7 +492,6 @@ class WhatWeatherApp extends Application.AppBase {
       false, // sunshine
     ]);
   }
-}
 
 function getApp() as WhatWeatherApp {
   return Application.getApp() as WhatWeatherApp;

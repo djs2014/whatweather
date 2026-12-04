@@ -567,7 +567,7 @@ class DataFieldSettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     if (id instanceof String && id.equals("weatherDataSource")) {
       var sp = new selectionMenuPicker("Weather source", id as String);
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < $.WS_COUNT; i++) {
         sp.add($.getWeatherDataSourceText(i as WeatherSource), null, i);
       }
       sp.setOnSelected(self, :onSelectedSelection, _item);
@@ -624,7 +624,7 @@ class GeneralMenuDelegate extends WatchUi.Menu2InputDelegate {
     }
     if (id instanceof String && id.equals("weatherDataSource")) {
       var sp = new selectionMenuPicker("Weather source", id as String);
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < $.WS_COUNT; i++) {
         sp.add($.getWeatherDataSourceText(i as WeatherSource), null, i);
       }
       sp.setOnSelected(self, :onSelectedSelection, _item);

@@ -516,6 +516,7 @@ class WhatWeatherView extends WatchUi.DataField {
   var hrRain1hrArray as Array<Lang.Float> = [] as Array<Lang.Float>;
   // var hrSnow1hrArray as Array<Lang.Float> = [] as Array<Lang.Float>;
   var hrWindGustArray as Array<Lang.Float> = [] as Array<Lang.Float>;
+  var hrSunshineArray as Array<Lang.Number> = [] as Array<Lang.Number>;
   // The other forecast we use
   var hrPrecipitationChanceOtherArray as Array<Lang.Number> =
     [] as Array<Lang.Number>;
@@ -528,16 +529,20 @@ class WhatWeatherView extends WatchUi.DataField {
   // Set actual and other arrays
   // Returns number of forecast hours available in main source
   hidden function setWeatherArrays() as Number {
+    mWeatherDataOther = ({}) as Dictionary;
     switch ($._weatherDataSource) {
       case wsOWMFirst:
+      case wsOpenMeteoFirst:
         mWeatherData = mBgWeatherData;
         mWeatherDataOther = mGarminWeatherData;
         break;
       case wsGarminFirst:
+      case wsGarminFirstOM:
         mWeatherData = mGarminWeatherData;
         mWeatherDataOther = mBgWeatherData;
         break;
       case wsOWMOnly:
+      case wsOpenMeteoOnly:
         mWeatherData = mBgWeatherData;
         break;
       case wsGarminOnly:
@@ -549,7 +554,9 @@ class WhatWeatherView extends WatchUi.DataField {
     if (
       maxForecast == 0 &&
       ($._weatherDataSource == wsOWMFirst ||
-        $._weatherDataSource == wsGarminFirst)
+        $._weatherDataSource == wsGarminFirst ||
+        $._weatherDataSource == wsOpenMeteoFirst ||
+        $._weatherDataSource == wsGarminFirstOM)
     ) {
       // Try other source if main source has no data, except when Source only is selected
       mWeatherData = mWeatherDataOther;
@@ -560,6 +567,7 @@ class WhatWeatherView extends WatchUi.DataField {
     if (maxForecast == 0) {
       $.logInfo("No weather data to show");
       // Reset the other
+      hrSunshineArray = [] as Array<Lang.Number>;
       hrPrecipitationChanceOtherArray = [] as Array<Lang.Number>;
       hrConditionOtherArray = [] as Array<Lang.Number>;
       return 0;
@@ -582,6 +590,9 @@ class WhatWeatherView extends WatchUi.DataField {
     hrRain1hrArray = mWeatherData[:hr_rain1hr] as Array<Lang.Float>;
     // hrSnow1hrArray = mWeatherData[:hr_snow1hr] as Array<Lang.Float>;
     hrWindGustArray = mWeatherData[:hr_windGust] as Array<Lang.Float>;
+    hrSunshineArray = mWeatherData.hasKey(:hr_sunshine)
+      ? (mWeatherData[:hr_sunshine] as Array<Lang.Number>)
+      : ([] as Array<Lang.Number>);
 
     // The other forecast we use
     hrPrecipitationChanceOtherArray =
@@ -999,7 +1010,11 @@ class WhatWeatherView extends WatchUi.DataField {
         if (mShowSunshine) {
           var sunshine = 0;
           if (!isNight) {
-            sunshine = $.calculateHourlySunshine(hrCloudsArray[fcIdx]);
+            if (fcIdx < hrSunshineArray.size()) {
+              sunshine = hrSunshineArray[fcIdx];
+            } else {
+              sunshine = $.calculateHourlySunshine(hrCloudsArray[fcIdx]);
+            }
           }
           if (sunshine > 0) {
             var sunY = (
