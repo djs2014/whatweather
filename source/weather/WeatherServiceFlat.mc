@@ -40,6 +40,9 @@ function purgePastWeatherdataFlat(flatData as Dictionary?) as Dictionary {
     var hrRain1hrArray = flatData[:hr_rain1hr] as Array<Lang.Float>;
     var hrSnow1hrArray = flatData[:hr_snow1hr] as Array<Lang.Float>;
     var hrWindGustArray = flatData[:hr_windGust] as Array<Lang.Float>;
+    var hrSunshineArray = flatData.hasKey(:hr_sunshine)
+        ? (flatData[:hr_sunshine] as Array<Lang.Number>)
+        : null;
 
     var newIdx = -1;
     var max = hrDtArray.size();
@@ -88,6 +91,9 @@ function purgePastWeatherdataFlat(flatData as Dictionary?) as Dictionary {
         flatData[:hr_rain1hr] = hrRain1hrArray.slice(newIdx + 1, null);
         flatData[:hr_snow1hr] = hrSnow1hrArray.slice(newIdx + 1, null);
         flatData[:hr_windGust] = hrWindGustArray.slice(newIdx + 1, null);
+        if (hrSunshineArray != null) {
+            flatData[:hr_sunshine] = hrSunshineArray.slice(newIdx + 1, null);
+        }
         flatData[:changed] = true;
     }
 
@@ -98,6 +104,9 @@ function purgePastWeatherdataFlat(flatData as Dictionary?) as Dictionary {
 function toWeatherDataFlat(data as Dictionary?) as Dictionary {
     if (data == null) {
         return {};
+    }
+    if (data.hasKey("om") || data["hourly"] instanceof Dictionary) {
+        return $.toOpenMeteoDataFlat(data);
     }
 
     var flatData = {} as Dictionary;
@@ -118,8 +127,9 @@ function toWeatherDataFlat(data as Dictionary?) as Dictionary {
         flatData[:lon] = (
             $.getDictionaryValue(bg_cc, "lon", 0.0d) as Double
         ).toDouble();
+        
         flatData[:observationLocationName] =
-            flatData[:lat] + "," + flatData[:lon];
+        "OWM " + flatData[:lat].format("%.2f") + "," + flatData[:lon].format("%.2f");    
         flatData[:observationTime] = new Time.Moment(
             $.getDictionaryValue(bg_cc, "dt", 0) as Number
         );
