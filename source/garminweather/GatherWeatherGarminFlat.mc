@@ -26,16 +26,19 @@ function getLatestGarminWeatherFlat() as Dictionary {
     var flatData = {};
 
     var position = garCurrent.observationLocationPosition;
+    var lat = 0.0d;
+    var lon = 0.0d;
     if (position != null) {
         var location = position.toDegrees();
         flatData[:lat] =
             $.getNumericValueOrDefault(location[0], 0.0d) as Lang.Double;
         flatData[:lon] =
             $.getNumericValueOrDefault(location[1], 0.0d) as Lang.Double;
+        lat = flatData[:lat];
+        lon = flatData[:lon];
     }
 
-    flatData[:observationLocationName] =
-        "G" + flatData[:lat] + "," + flatData[:lon];
+    flatData[:observationLocationName] = "G " + lat.format("%.2f") + "," + lon.format("%.2f");        
     flatData[:observationTime] = garCurrent.observationTime;
     flatData[:tz_offset] = 0;
 

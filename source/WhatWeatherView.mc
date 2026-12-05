@@ -550,6 +550,10 @@ class WhatWeatherView extends WatchUi.DataField {
         break;
     }
 
+    // System.println("Setting weather arrays for source: " + $._weatherDataSource); 
+    // System.println("Main weather data: " + mWeatherData);
+    // System.println("Other weather data: " + mWeatherDataOther);
+
     var maxForecast = $.getWeatherDataSize(mWeatherData);
     if (
       maxForecast == 0 &&

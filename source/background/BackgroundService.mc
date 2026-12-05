@@ -30,7 +30,7 @@ class BackgroundServiceDelegate extends System.ServiceDelegate {
             Background.exit(0);
             return;
         }
-
+        //debugInfo("Background service starting " + ws);
         var error = 0;
         if (
             ws != null &&
@@ -102,8 +102,9 @@ class BackgroundServiceDelegate extends System.ServiceDelegate {
                 ({
                     "latitude" => latStr,
                     "longitude" => lonStr,
-                    "hourly" =>
-                        "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,rain,showers,snowfall,weather_code,pressure_msl,cloud_cover,sunshine_duration,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index",
+                    "hourly"
+                    =>
+                    "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation_probability,rain,showers,snowfall,weather_code,pressure_msl,cloud_cover,sunshine_duration,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index",
                     "wind_speed_unit" => "ms",
                     "past_hours" => "0",
                     "forecast_hours" => forecastHours.toString(),
@@ -144,10 +145,11 @@ class BackgroundServiceDelegate extends System.ServiceDelegate {
     //! key strings with compact positional arrays so Background.exit() fits within
     //! the Connect IQ exit data size and heap limits.
     function compactOpenMeteoData(raw as Dictionary) as Dictionary {
-        var out = ({
-            "lat" => raw["latitude"],
-            "lon" => raw["longitude"],
-        }) as Dictionary;
+        var out =
+            ({
+                "lat" => raw["latitude"],
+                "lon" => raw["longitude"],
+            }) as Dictionary;
 
         var h = raw["hourly"] as Dictionary;
         out["om"] = [
@@ -215,7 +217,7 @@ class BackgroundServiceDelegate extends System.ServiceDelegate {
         }
         return result;
     }
-   
+
     function handleOWM() as Number {
         try {
             var ws = Storage.getValue("weatherDataSource");
@@ -266,7 +268,7 @@ class BackgroundServiceDelegate extends System.ServiceDelegate {
             }
             // No apikey needed for test scenarios
             var doApiKeyCheck = (testScenario as Number) == 0;
-            
+
             if (apiKey == null) {
                 apiKey = "";
             }
@@ -292,7 +294,7 @@ class BackgroundServiceDelegate extends System.ServiceDelegate {
             if (minutely == null) {
                 minutely = true;
             }
-            
+
             var lat = (location as Array)[0] as Double;
             var lon = (location as Array)[1] as Double;
             if (
@@ -358,10 +360,8 @@ class BackgroundServiceDelegate extends System.ServiceDelegate {
         data as Lang.Dictionary or Null or Lang.String
     ) as Void {
         try {
-            debugInfo(
-                "onReceiveWeatherResponse responseCode " + responseCode
-            );
-
+            debugInfo("onReceiveWeatherResponse responseCode " + responseCode);
+            //System.println(data);
             checkMemory();
 
             if (
@@ -381,8 +381,8 @@ class BackgroundServiceDelegate extends System.ServiceDelegate {
                 debugInfo(
                     "Weather data received successfully, exiting background with data"
                 );
-                
-                //System.println(data);
+                // System.println("Compacted Data:");
+                // System.println(data);
 
                 Background.exit(data as Application.PropertyValueType);
             } else {

@@ -127,8 +127,9 @@ function toWeatherDataFlat(data as Dictionary?) as Dictionary {
         flatData[:lon] = (
             $.getDictionaryValue(bg_cc, "lon", 0.0d) as Double
         ).toDouble();
+        
         flatData[:observationLocationName] =
-            flatData[:lat] + "," + flatData[:lon];
+        "OWM " + flatData[:lat].format("%.2f") + "," + flatData[:lon].format("%.2f");    
         flatData[:observationTime] = new Time.Moment(
             $.getDictionaryValue(bg_cc, "dt", 0) as Number
         );
